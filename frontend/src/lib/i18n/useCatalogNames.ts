@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase/client";
 import {
   EMPTY_TRANSLATIONS,
   ingredientName,
+  planRecipeName,
   purchaseLabel,
   recipeName,
   type CatalogTranslations,
@@ -30,8 +31,17 @@ async function loadTranslations(): Promise<CatalogTranslations> {
   };
 }
 
-/** Translators for recipe/ingredient names coming from the DB, following the chosen language. */
-export function useCatalogNames() {
+const NO_NAMES: ReadonlySet<string> = new Set();
+
+/**
+ * Translators for recipe/ingredient names coming from the DB, following the chosen language.
+ *
+ * Pass `ownRecipesOf` (the signed-in user's id) on screens that show recipe names read
+ * from a plan, and render those with `planRecipe`. The user's own recipe names are
+ * fetched on every mount rather than cached with the translations, because the user can
+ * add or rename a recipe at any time.
+ */
+export function useCatalogNames(ownRecipesOf?: string) {
   const { locale } = useSettings();
   const [translations, setTranslations] = useState<CatalogTranslations>(EMPTY_TRANSLATIONS);
 
@@ -45,8 +55,27 @@ export function useCatalogNames() {
     });
   }, []);
 
+  const [ownRecipeNames, setOwnRecipeNames] = useState<ReadonlySet<string>>(NO_NAMES);
+
+  useEffect(() => {
+    if (!ownRecipesOf) return;
+    let cancelled = false;
+    supabase
+      .from("recipes")
+      .select("name")
+      .eq("created_by", ownRecipesOf)
+      .then(({ data }) => {
+        // On error, fall back to plain translation -- same as before this lookup existed.
+        if (!cancelled && data) setOwnRecipeNames(new Set(data.map((r) => r.name)));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ownRecipesOf]);
+
   return {
     recipe: (name: string) => recipeName(translations, locale, name),
+    planRecipe: (name: string) => planRecipeName(translations, locale, name, ownRecipeNames),
     ingredient: (name: string) => ingredientName(translations, locale, name),
     purchaseLabel: (ingredient: string, label: string) => purchaseLabel(translations, locale, ingredient, label),
   };
