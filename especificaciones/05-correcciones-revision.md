@@ -102,5 +102,15 @@ Tests después de los cambios: backend **24** (antes 15), frontend **47** (antes
 
 - **Nube:** la migración `save_recipe` está aplicada solo en local. Hasta hacer `db push`, crear o editar recetas en https://food-opt.vercel.app falla, porque el frontend nuevo llama a un RPC que allá no existe. Hay que subir la migración antes de (o junto con) desplegar el frontend.
 - **Navegador:** probar a mano los puntos 2 y 3 (campo de días vacío; receta con ingrediente repetido).
-- **No incluido** (punto 6 de la revisión): una receta cuyos ingredientes no tienen precio sigue rompiendo `fetch_recipes()` (`cost` nulo). Hoy no ocurre porque los 15 ingredientes tienen precio.
-- Los tests de `test_api.py` llaman a `create_plan()` directamente con la base simulada, para no agregar `httpx` como dependencia. No cubren el enrutado HTTP; eso se verificó a mano con `curl`.
+- **Nube, pasos completos:** el `db push` necesita el token personal y la contraseña de la base (`SUPABASE_ACCESS_TOKEN=... npx supabase db push --password '...'`). Sube también las otras dos migraciones que solo están en local (`create_meal_plans` y `add_name_translations`). Después hay que correr `set_translations.py` contra la nube para llenar los nombres traducidos.
+- **`user_id` no es autenticación:** el frontend lo envía y el backend lo usa solo para acotar el catálogo de recetas; no verifica quién llama. Es aceptable mientras el backend sea local. Si se despliega, hay que validar el token de Supabase.
+- **Recetas propias con el mismo nombre:** siguen siendo posibles. El optimizador usa una sola, sin avisar, porque los planes guardan nombres de recetas.
+- **Recetas dejadas fuera sin aviso:** desde el 2026-12-05 una receta con algún ingrediente sin precio no entra al plan (ver abajo), pero la app no le dice al usuario cuáles quedaron fuera ni por qué.
+- **Nombres del plan en el navegador:** falta probar a mano, en inglés, un plan que use una receta propia con el mismo nombre que una de muestra.
+
+## Resuelto después (2026-12-05, solo en local)
+
+- **Recetas con ingredientes sin precio** (punto 6 de la revisión): `fetch_recipes()` ya no las entrega al optimizador. Antes fallaba con `cost` nulo si ningún ingrediente tenía precio, y subestimaba el costo sin avisar si solo algunos lo tenían. El filtro corre después de elegir entre recetas con el mismo nombre, para que una receta propia sin precio no sea reemplazada en silencio por la de muestra. Verificado contra la base local con `backend/tests/test_data.py` (dentro de una transacción que se revierte; se salta si Supabase local no está corriendo).
+- **Tests del enrutado HTTP:** `backend/tests/test_http.py` pasa peticiones por la app ASGI completa (rutas, códigos, cuerpo JSON y cabeceras CORS) sin agregar `httpx`. Confirma que los 422 llevan cabecera CORS, que es lo que permite al navegador mostrar el mensaje.
+- **Traducción aplicada a recetas de usuario:** `PlanView` y `today` muestran el nombre tal como se escribió cuando el usuario tiene una receta propia con ese nombre (`planRecipeName` en `frontend/src/lib/catalogNames.ts`, 3 tests). Solo con tests unitarios; no probado en el navegador.
+- **Deploy de Vercel:** el deploy de producción del commit `383f455` terminó bien (estado `success` en GitHub, 2026-11-17).

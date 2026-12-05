@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ingredientName, purchaseLabel, recipeName, type CatalogTranslations } from "./catalogNames";
+import { ingredientName, planRecipeName, purchaseLabel, recipeName, type CatalogTranslations } from "./catalogNames";
 
 const tr: CatalogTranslations = {
   recipeNameEn: { "Pollo con arroz y brócoli": "Chicken with rice and broccoli", "Receta sin traducir": null },
@@ -19,6 +19,23 @@ describe("recipeName", () => {
   it("falls back to the canonical name when there's no translation (e.g. a user recipe)", () => {
     expect(recipeName(tr, "en", "Receta sin traducir")).toBe("Receta sin traducir");
     expect(recipeName(tr, "en", "Mi receta")).toBe("Mi receta");
+  });
+});
+
+describe("planRecipeName", () => {
+  const sample = "Pollo con arroz y brócoli";
+
+  it("translates a sample recipe like recipeName does", () => {
+    expect(planRecipeName(tr, "en", sample, new Set())).toBe("Chicken with rice and broccoli");
+    expect(planRecipeName(tr, "es", sample, new Set())).toBe(sample);
+  });
+
+  it("shows the name as typed when the user has their own recipe with that name", () => {
+    expect(planRecipeName(tr, "en", sample, new Set([sample]))).toBe(sample);
+  });
+
+  it("is unaffected by the user's other recipes", () => {
+    expect(planRecipeName(tr, "en", sample, new Set(["Mi receta"]))).toBe("Chicken with rice and broccoli");
   });
 });
 

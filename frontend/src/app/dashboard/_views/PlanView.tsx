@@ -16,7 +16,7 @@ export function PlanView({ onSaved }: { onSaved?: () => void }) {
   const { id: userId } = useDashboardUser();
   const { t, formatMoney, formatDate } = useSettings();
   const p = t.plan;
-  const names = useCatalogNames();
+  const names = useCatalogNames(userId);
   const [numDays, setNumDays] = useState(3);
   const [loading, setLoading] = useState(false);
   const [plan, setPlan] = useState<MealPlan | null>(null);
@@ -147,7 +147,7 @@ export function PlanView({ onSaved }: { onSaved?: () => void }) {
               <ul className="mt-1 list-inside list-disc text-sm">
                 {Object.entries(day.servings).map(([recipe, servings]) => (
                   <li key={recipe}>
-                    {names.recipe(recipe)} × {servings}
+                    {names.planRecipe(recipe)} × {servings}
                   </li>
                 ))}
               </ul>

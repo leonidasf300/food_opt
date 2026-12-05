@@ -21,7 +21,7 @@ export default function TodayPage() {
   const { id: userId } = useDashboardUser();
   const { t, formatMoney, formatDate } = useSettings();
   const td = t.today;
-  const names = useCatalogNames();
+  const names = useCatalogNames(userId);
   const longDate = (iso: string) => formatDate(iso, { weekday: "long", day: "numeric", month: "long" });
   const stepLabel = (step: TimelineStep) => (step.kind === "shopping" ? td.shopping : td.day(step.dayNumber));
   const [plan, setPlan] = useState<MealPlan | null>(null);
@@ -190,7 +190,7 @@ export default function TodayPage() {
               return (
                 <div key={name} className="rounded border p-3">
                   <div className="font-medium">
-                    {names.recipe(name)} × {servings} {td.servings(servings)}
+                    {names.planRecipe(name)} × {servings} {td.servings(servings)}
                   </div>
                   {recipe && (
                     <>
