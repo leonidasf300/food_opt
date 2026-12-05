@@ -198,6 +198,11 @@ const es = {
     noPlanBefore: "Todavía no tenés un plan activo.",
     generateOne: "Generá uno",
     noPlanAfter: "primero.",
+    cart: {
+      open: "Abrir carrito en Olímpica",
+      leftOut: (names: string) => `No van en el carrito, agregalos a mano: ${names}.`,
+      note: "Se abre olimpica.com en una pestaña nueva con estos productos y cantidades; ahí revisás y pagás. Los precios y la disponibilidad finales son los de la tienda y pueden diferir del total que muestra la app. La tienda usa su ubicación por defecto (Barranquilla) hasta que elijas tu ciudad allá.",
+    },
   },
   today: {
     title: "Hoy",
@@ -467,6 +472,11 @@ const en: Messages = {
     noPlanBefore: "You don't have an active plan yet.",
     generateOne: "Generate one",
     noPlanAfter: "first.",
+    cart: {
+      open: "Open cart in Olímpica",
+      leftOut: (names: string) => `Not in the cart, add them by hand: ${names}.`,
+      note: "Opens olimpica.com in a new tab with these products and quantities; you review and pay there. Final prices and availability are the store's and may differ from the total shown in the app. The store uses its default location (Barranquilla) until you pick your city there.",
+    },
   },
   today: {
     title: "Today",

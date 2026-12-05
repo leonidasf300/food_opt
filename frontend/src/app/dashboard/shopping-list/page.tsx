@@ -6,6 +6,7 @@ import { fetchActivePlan, type MealPlan } from "@/lib/mealPlan";
 import { useSettings } from "@/lib/i18n/SettingsContext";
 import { useDashboardUser } from "../UserContext";
 import { ShoppingListTable, shoppingTotal } from "../_views/ShoppingListTable";
+import { StoreCartLink } from "../_views/StoreCartLink";
 
 export default function ShoppingListPage() {
   const { id: userId } = useDashboardUser();
@@ -44,6 +45,7 @@ export default function ShoppingListPage() {
         {plan.shopping_done_at && t.shopping.doneOn(formatDate(plan.shopping_done_at))}
       </p>
       <ShoppingListTable items={plan.shopping_list} />
+      <StoreCartLink items={plan.shopping_list} />
     </div>
   );
 }

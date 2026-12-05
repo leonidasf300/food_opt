@@ -9,6 +9,7 @@ import { useSettings } from "@/lib/i18n/SettingsContext";
 import { useCatalogNames } from "@/lib/i18n/useCatalogNames";
 import { useDashboardUser } from "../UserContext";
 import { ShoppingListTable, shoppingTotal } from "../_views/ShoppingListTable";
+import { StoreCartLink } from "../_views/StoreCartLink";
 import { ExcludedInPlanNotice } from "../_views/ExcludedInPlanNotice";
 
 type RecipeDetail = {
@@ -185,6 +186,7 @@ export default function TodayPage() {
               {td.shoppingIntro(plan.num_days, formatMoney(shoppingTotal(plan.shopping_list)))}
             </p>
             <ShoppingListTable items={plan.shopping_list} />
+            <StoreCartLink items={plan.shopping_list} />
           </>
         ) : (
           <div className="flex flex-col gap-3">
