@@ -15,13 +15,14 @@ from .shopping_list import RecipeIngredient
 
 DEFAULT_LOCAL_DB_URL = "postgresql://postgres:postgres@127.0.0.1:58322/postgres"
 
-# One parameter: the requesting user's id (or null). See fetch_recipes() for the rules.
+# One named parameter, `user_id`: the requesting user's id (or null). See fetch_recipes()
+# for the rules.
 RECIPES_QUERY = """
     select recipe_id, name, cost, prep_time_minutes, calories, protein_g, fat_g, carbs_g
     from (
         select distinct on (name) *
         from public.recipe_totals
-        where created_by is null or created_by = %s::uuid
+        where created_by is null or created_by = %(user_id)s::uuid
         order by name, (created_by is null), recipe_id
     ) chosen
     where not exists (
@@ -31,7 +32,18 @@ RECIPES_QUERY = """
         where ri.recipe_id = chosen.recipe_id
           and (i.purchase_unit_price is null or i.purchase_unit_size is null)
     )
+    and not exists (
+        select 1
+        from public.recipe_ingredients ri
+        join public.user_excluded_ingredients x on x.ingredient_id = ri.ingredient_id
+        where ri.recipe_id = chosen.recipe_id
+          and x.user_id = %(user_id)s::uuid
+    )
     order by name
+"""
+
+EXCLUDED_COUNT_QUERY = """
+    select count(*) from public.user_excluded_ingredients where user_id = %(user_id)s::uuid
 """
 
 
@@ -52,6 +64,12 @@ def fetch_recipes(user_id: str | None = None, db_url: str | None = None) -> list
     underestimate (only some priced), and the optimizer can't weigh a cost it doesn't
     know. That filter runs after the name de-duplication on purpose, so an unpriced
     user recipe doesn't quietly fall back to the seed recipe of the same name.
+
+    Recipes containing any ingredient the user turned off (user_excluded_ingredients)
+    are left out too -- a hard exclusion, not a preference. Also after the
+    de-duplication, for the same reason: a user recipe with an excluded ingredient must
+    not be silently replaced by the seed recipe of the same name, whose ingredients the
+    tracking page wouldn't show. Without a user_id nothing is excluded.
     """
     db_url = db_url or os.environ.get("SUPABASE_DB_URL", DEFAULT_LOCAL_DB_URL)
     recipes: list[Recipe] = []
@@ -59,7 +77,7 @@ def fetch_recipes(user_id: str | None = None, db_url: str | None = None) -> list
     # required against Supabase's transaction-mode connection pooler.
     with psycopg.connect(db_url, autocommit=True, prepare_threshold=None) as conn:
         with conn.cursor() as cur:
-            cur.execute(RECIPES_QUERY, (user_id,))
+            cur.execute(RECIPES_QUERY, {"user_id": user_id})
             for recipe_id, name, cost, prep_time_minutes, calories, protein_g, fat_g, carbs_g in cur.fetchall():
                 recipes.append(
                     Recipe(
@@ -76,6 +94,19 @@ def fetch_recipes(user_id: str | None = None, db_url: str | None = None) -> list
                     )
                 )
     return recipes
+
+
+def count_excluded_ingredients(user_id: str | None, db_url: str | None = None) -> int:
+    """How many ingredients `user_id` has turned off (0 without a user_id). Lets the API
+    tell an empty catalog caused by the user's own exclusions (422) apart from a server
+    side problem such as an unseeded database (500)."""
+    if user_id is None:
+        return 0
+    db_url = db_url or os.environ.get("SUPABASE_DB_URL", DEFAULT_LOCAL_DB_URL)
+    with psycopg.connect(db_url, autocommit=True, prepare_threshold=None) as conn:
+        with conn.cursor() as cur:
+            cur.execute(EXCLUDED_COUNT_QUERY, {"user_id": user_id})
+            return int(cur.fetchone()[0])
 
 
 def fetch_recipe_ingredients(

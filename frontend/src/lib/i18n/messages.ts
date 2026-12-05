@@ -60,6 +60,7 @@ const es = {
     preferences: "3. Preferencias",
     plan: "4. Generar plan",
     recipes: "Recetas",
+    ingredients: "Ingredientes",
     signOut: "Cerrar sesión",
   },
   setup: {
@@ -184,6 +185,9 @@ const es = {
     distinctRecipes: "Recetas distintas",
     day: (n: number) => `Día ${n}`,
     goToToday: "Ir al seguimiento de hoy →",
+    exclusionHint: (n: number) =>
+      n === 1 ? "Tenés 1 ingrediente apagado; puede ser la causa." : `Tenés ${n} ingredientes apagados; puede ser la causa.`,
+    reviewIngredients: "Revisar ingredientes",
   },
   shopping: {
     title: "Lista de compras",
@@ -243,6 +247,31 @@ const es = {
     duplicateIngredient: (name: string) =>
       `"${name}" está repetido. Dejá una sola línea por ingrediente, con la cantidad total.`,
     saveFailed: "No se pudo guardar la receta.",
+    notInPlans: "No se usa en tus planes: tiene un ingrediente apagado",
+  },
+  ingredients: {
+    title: "Ingredientes",
+    intro:
+      "Apagá los ingredientes que no querés comer, por gusto o por alergia. Ninguna receta que contenga un ingrediente apagado entra en los planes que generes. Los cambios se guardan al momento.",
+    available: (available: number, total: number) => `Recetas disponibles para tus planes: ${available} de ${total}`,
+    categories: {
+      animal_protein: "Proteínas animales",
+      plant_protein: "Proteínas vegetales",
+      dairy: "Lácteos",
+      grains: "Cereales y granos",
+      vegetables: "Verduras",
+      tubers: "Tubérculos",
+      fruits: "Frutas",
+      fats: "Grasas, aceites y frutos secos",
+      other: "Otros",
+    },
+    wholeCategory: (category: string) => `${category}: toda la categoría`,
+    saveFailed: "No se pudo guardar el cambio.",
+  },
+  exclusionNotice: {
+    text: (ingredients: string) =>
+      `Tu plan activo usa ingredientes que apagaste: ${ingredients}. No se cambia solo; generá uno nuevo para que no los incluya.`,
+    generate: "Generar plan nuevo",
   },
 };
 
@@ -299,6 +328,7 @@ const en: Messages = {
     preferences: "3. Preferences",
     plan: "4. Generate plan",
     recipes: "Recipes",
+    ingredients: "Ingredients",
     signOut: "Sign out",
   },
   setup: {
@@ -423,6 +453,9 @@ const en: Messages = {
     distinctRecipes: "Distinct recipes",
     day: (n: number) => `Day ${n}`,
     goToToday: "Go to today's tracking →",
+    exclusionHint: (n: number) =>
+      n === 1 ? "You have 1 ingredient turned off; that may be why." : `You have ${n} ingredients turned off; that may be why.`,
+    reviewIngredients: "Review ingredients",
   },
   shopping: {
     title: "Shopping list",
@@ -481,6 +514,31 @@ const en: Messages = {
     duplicateIngredient: (name: string) =>
       `"${name}" is listed more than once. Keep a single line per ingredient, with the total quantity.`,
     saveFailed: "Couldn't save the recipe.",
+    notInPlans: "Not used in your plans: has an ingredient you turned off",
+  },
+  ingredients: {
+    title: "Ingredients",
+    intro:
+      "Turn off the ingredients you don't want to eat, whether by taste or because of an allergy. No recipe containing a turned-off ingredient goes into the plans you generate. Changes are saved right away.",
+    available: (available: number, total: number) => `Recipes available for your plans: ${available} of ${total}`,
+    categories: {
+      animal_protein: "Animal protein",
+      plant_protein: "Plant protein",
+      dairy: "Dairy",
+      grains: "Grains and cereals",
+      vegetables: "Vegetables",
+      tubers: "Tubers",
+      fruits: "Fruits",
+      fats: "Fats, oils and nuts",
+      other: "Other",
+    },
+    wholeCategory: (category: string) => `${category}: whole category`,
+    saveFailed: "Couldn't save the change.",
+  },
+  exclusionNotice: {
+    text: (ingredients: string) =>
+      `Your active plan uses ingredients you turned off: ${ingredients}. It doesn't change on its own; generate a new one to leave them out.`,
+    generate: "Generate new plan",
   },
 };
 

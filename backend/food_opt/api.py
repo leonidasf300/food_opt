@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, model_validator
 
-from .data import fetch_recipe_ingredients, fetch_recipes
+from .data import count_excluded_ingredients, fetch_recipe_ingredients, fetch_recipes
 from .model import InfeasiblePlanError, NutrientTarget, Weights, build_model, solve
 from .shopping_list import build_shopping_list
 
@@ -86,8 +86,21 @@ def health() -> dict[str, str]:
 
 @app.post("/plans", response_model=PlanResponse)
 def create_plan(request: PlanRequest) -> PlanResponse:
-    recipes = fetch_recipes(str(request.user_id) if request.user_id else None)
+    user_id = str(request.user_id) if request.user_id else None
+    recipes = fetch_recipes(user_id)
     if not recipes:
+        # Emptied by the user's own exclusions: a user-caused error, so 422 with a text
+        # detail (a 500 goes out without CORS headers and the browser shows it as
+        # "couldn't reach the backend"). Otherwise it's a server-side problem.
+        excluded = count_excluded_ingredients(user_id)
+        if excluded:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"No recipes left to plan with: every available recipe uses at least one of "
+                    f"the {excluded} ingredient(s) you turned off."
+                ),
+            )
         raise HTTPException(status_code=500, detail="No recipes available")
 
     try:

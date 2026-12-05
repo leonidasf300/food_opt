@@ -69,3 +69,21 @@ python import_recipes.py
 ```
 
 Idempotente: re-correrlo borra y vuelve a crear las recetas que matchean por nombre (entre las recetas globales, `created_by is null`), no las duplica.
+
+## `set_categories.py`
+
+Llena `ingredients.category` (proteínas animales, lácteos, etc.) a partir del mapa de [`seed_categories.py`](seed_categories.py), que usa como clave el nombre canónico en inglés de USDA. Como `set_translations.py`, es un script y no una migración: las filas de ingredientes existen recién después de `import_usda.py`. Idempotente (`UPDATE` por nombre, solo ingredientes de USDA). Reporta los nombres que no encuentra y los ingredientes que quedan sin categoría (se muestran en el grupo "Otros" de `/dashboard/ingredients`).
+
+```
+python set_categories.py
+```
+
+Aplicado en local el 2026-12-05: 15/15 ingredientes.
+
+## Orden de ejecución
+
+1. `import_usda.py` — ingredientes + nutrientes
+2. `set_prices_co.py` — precios (necesita los ingredientes)
+3. `import_recipes.py` — recetas (necesita ingredientes + precios)
+4. `set_translations.py` — nombres ES/EN de ingredientes y recetas
+5. `set_categories.py` — categoría de cada ingrediente (solo necesita el paso 1)

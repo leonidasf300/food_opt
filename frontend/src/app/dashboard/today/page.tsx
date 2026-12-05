@@ -9,6 +9,7 @@ import { useSettings } from "@/lib/i18n/SettingsContext";
 import { useCatalogNames } from "@/lib/i18n/useCatalogNames";
 import { useDashboardUser } from "../UserContext";
 import { ShoppingListTable, shoppingTotal } from "../_views/ShoppingListTable";
+import { ExcludedInPlanNotice } from "../_views/ExcludedInPlanNotice";
 
 type RecipeDetail = {
   name: string;
@@ -109,6 +110,8 @@ export default function TodayPage() {
           {allDone ? td.allDone : td.progress(currentStepIndex(steps), steps.length - 1)}
         </p>
       </div>
+
+      <ExcludedInPlanNotice plan={plan} />
 
       {allDone && (
         <div className="rounded border border-green-600 p-4 text-sm">

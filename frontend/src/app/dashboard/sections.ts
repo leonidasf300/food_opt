@@ -38,6 +38,9 @@ export const DASHBOARD_GROUPS: DashboardGroup[] = [
   {
     key: "library",
     label: "library",
-    sections: [{ key: "recipes", label: "recipes", href: "/dashboard/recipes" }],
+    sections: [
+      { key: "recipes", label: "recipes", href: "/dashboard/recipes" },
+      { key: "ingredients", label: "ingredients", href: "/dashboard/ingredients" },
+    ],
   },
 ];

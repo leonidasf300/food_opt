@@ -43,6 +43,9 @@ Definido en [`migrations/20260921140828_create_core_schema.sql`](migrations/2026
 | `ingredient_nutrients` | Nutrientes por cada 100 unidades base de un ingrediente |
 | `recipes` | Nombre, tiempo de preparación, dueño (null = receta global) |
 | `recipe_ingredients` | Relación receta → ingredientes con cantidad — habilita agregación de lista de compras trazable |
+| `user_excluded_ingredients` | Ingredientes que cada usuario apagó (una fila por ingrediente apagado; sin fila = encendido). PK `(user_id, ingredient_id)`, RLS de `select`/`insert`/`delete` sobre las filas propias. Las recetas con un ingrediente apagado no entran en los planes de ese usuario. Agregada en [`migrations/20261205162946_ingredient_categories_and_exclusions.sql`](migrations/20261205162946_ingredient_categories_and_exclusions.sql), que también suma `ingredients.category` (nullable, con `check` sobre las 8 claves de categoría) |
+
+**Migraciones solo en local (sin `db push` a cloud todavía):** `20260926022705_create_meal_plans`, `20261110230000_add_name_translations`, `20261116220000_save_recipe_rpc` y `20261205162946_ingredient_categories_and_exclusions`. Aplicar migraciones nuevas en local con `npx supabase migration up`, **no** con `db reset` (borra usuarios y datos locales).
 
 **Vista `recipe_totals`** ([`migrations/20260921201908_create_recipe_totals_view.sql`](migrations/20260921201908_create_recipe_totals_view.sql)): costo y nutrientes (calorías/proteína/grasa/carbohidratos) agregados por receta. Fuente única de esta lógica — la usan tanto el backend (`backend/food_opt/data.py`) como los scripts de import, en vez de reimplementarla en Python y SQL por separado. `security_invoker = true` para que respete RLS del que consulta, no del dueño de la vista.
 

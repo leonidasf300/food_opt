@@ -8,7 +8,9 @@ import { fetchActivePlan, saveActivePlan, type MealPlan, type PlanResponse } fro
 import { backendErrorText, isValidNumDays, MAX_PLAN_DAYS, MIN_PLAN_DAYS } from "@/lib/planRequest";
 import { useSettings } from "@/lib/i18n/SettingsContext";
 import { useCatalogNames } from "@/lib/i18n/useCatalogNames";
+import { fetchExcludedIngredientIds } from "@/lib/fetchExclusions";
 import { useDashboardUser } from "../UserContext";
+import { ExcludedInPlanNotice } from "./ExcludedInPlanNotice";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL ?? "http://localhost:8000";
 
@@ -21,6 +23,9 @@ export function PlanView({ onSaved }: { onSaved?: () => void }) {
   const [loading, setLoading] = useState(false);
   const [plan, setPlan] = useState<MealPlan | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Set when the backend rejected the request (422) while the user has ingredients turned
+  // off: those may be what left no feasible plan, so the error points at them.
+  const [excludedHint, setExcludedHint] = useState<number | null>(null);
 
   useEffect(() => {
     fetchActivePlan(userId)
@@ -38,6 +43,7 @@ export function PlanView({ onSaved }: { onSaved?: () => void }) {
 
     setLoading(true);
     setErrorMessage(null);
+    setExcludedHint(null);
 
     const [{ data: preferences, error: prefError }, { data: targets, error: targetsError }] = await Promise.all([
       supabase
@@ -77,6 +83,12 @@ export function PlanView({ onSaved }: { onSaved?: () => void }) {
       });
       if (!response.ok) {
         const errorBody = await response.json().catch(() => null);
+        if (response.status === 422) {
+          const excludedCount = await fetchExcludedIngredientIds(userId)
+            .then((ids) => ids.size)
+            .catch(() => 0);
+          if (excludedCount > 0) setExcludedHint(excludedCount);
+        }
         // `detail` is not always a string (validation errors are an array of objects).
         return fail(backendErrorText(errorBody?.detail) ?? p.backendError(response.status));
       }
@@ -129,7 +141,22 @@ export function PlanView({ onSaved }: { onSaved?: () => void }) {
         </button>
       </div>
 
-      {errorMessage && <p className="text-red-600">{errorMessage}</p>}
+      {errorMessage && (
+        <p className="text-red-600">
+          {errorMessage}
+          {excludedHint !== null && (
+            <>
+              {" "}
+              {p.exclusionHint(excludedHint)}{" "}
+              <Link href="/dashboard/ingredients" className="underline">
+                {p.reviewIngredients}
+              </Link>
+            </>
+          )}
+        </p>
+      )}
+
+      <ExcludedInPlanNotice plan={plan} showLink={false} />
 
       {plan && (
         <div className="flex flex-col gap-4">

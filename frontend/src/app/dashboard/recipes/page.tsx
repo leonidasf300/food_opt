@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { useSettings } from "@/lib/i18n/SettingsContext";
 import { useCatalogNames } from "@/lib/i18n/useCatalogNames";
+import { fetchExcludedIngredientIds } from "@/lib/fetchExclusions";
 import { useDashboardUser } from "../UserContext";
 
 type Ingredient = { id: string; name: string };
@@ -31,6 +32,7 @@ export default function RecipesPage() {
     [...items].sort((a, b) => name(a).localeCompare(name(b)));
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -50,6 +52,9 @@ export default function RecipesPage() {
         setIngredients(data ?? []);
       });
     loadRecipes();
+    fetchExcludedIngredientIds(userId)
+      .then(setExcluded)
+      .catch((error: Error) => setErrorMessage(error.message));
   }, [userId]);
 
   function loadRecipes() {
@@ -239,6 +244,11 @@ export default function RecipesPage() {
               <div>
                 <div className="font-medium">{recipe.created_by === null ? names.recipe(recipe.name) : recipe.name}</div>
                 <div className="text-sm text-gray-500">{r.prepTime(recipe.prep_time_minutes)}</div>
+                {recipe.recipe_ingredients.some((ri) => excluded.has(ri.ingredient_id)) && (
+                  <span className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
+                    {r.notInPlans}
+                  </span>
+                )}
                 <ul className="mt-1 list-inside list-disc text-sm text-gray-700">
                   {recipe.recipe_ingredients.map((ri) => (
                     <li key={ri.ingredient_id}>

@@ -24,6 +24,7 @@ ORIGIN = "http://localhost:3000"
 @pytest.fixture(autouse=True)
 def stub_db(monkeypatch):
     monkeypatch.setattr(api, "fetch_recipes", lambda user_id=None: RECIPES)
+    monkeypatch.setattr(api, "count_excluded_ingredients", lambda user_id: 0)
     monkeypatch.setattr(
         api,
         "fetch_recipe_ingredients",
@@ -165,3 +166,28 @@ def test_cors_allows_the_frontend_origins_only():
 def test_unknown_path_and_wrong_method():
     assert call("GET", "/nope")[0] == 404
     assert call("GET", "/plans")[0] == 405
+
+
+USER_ID = "11111111-1111-1111-1111-111111111111"
+
+
+def test_catalog_emptied_by_the_users_exclusions_is_422_with_a_text_detail_and_cors(monkeypatch):
+    monkeypatch.setattr(api, "fetch_recipes", lambda user_id=None: [])
+    monkeypatch.setattr(api, "count_excluded_ingredients", lambda user_id: 3 if user_id == USER_ID else 0)
+
+    status, headers, body = call("POST", "/plans", plan_body(user_id=USER_ID))
+
+    assert status == 422
+    assert isinstance(body["detail"], str)
+    assert "3" in body["detail"]
+    assert headers.get("access-control-allow-origin") == ORIGIN
+
+
+def test_empty_catalog_without_exclusions_is_still_a_server_error(monkeypatch):
+    # Nothing the user did caused it (e.g. an unseeded database), so not a 4xx.
+    monkeypatch.setattr(api, "fetch_recipes", lambda user_id=None: [])
+
+    status, _, body = call("POST", "/plans", plan_body(user_id=USER_ID))
+
+    assert status == 500
+    assert body["detail"] == "No recipes available"
