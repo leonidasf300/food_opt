@@ -47,21 +47,34 @@ export function groupByCategory<T extends CatalogIngredient>(ingredients: T[]): 
   return order.filter((key) => byKey.get(key)!.length > 0).map((key) => ({ key, ingredients: byKey.get(key)! }));
 }
 
-/** A category's switch is on only when every ingredient in it is on. */
-export function isCategoryOn(ingredientIds: string[], excluded: ReadonlySet<string>): boolean {
-  return ingredientIds.every((id) => !excluded.has(id));
+/** How many of a category's ingredients are on. */
+export function countOn(ingredientIds: string[], excluded: ReadonlySet<string>): number {
+  return ingredientIds.filter((id) => !excluded.has(id)).length;
 }
 
 /**
- * What pressing a category switch does: turns the whole category off when it's on,
- * otherwise turns all of it on. Returns only the ids whose state actually changes.
+ * A category's switch is on while any ingredient in it is on, and off only once all of
+ * them are off. It used to be "on only if all are on", so turning off a single
+ * ingredient flipped its whole category's switch to off -- read as the category having
+ * been turned off. A partly-on category is shown as such next to the switch instead.
+ */
+export function isCategoryOn(ingredientIds: string[], excluded: ReadonlySet<string>): boolean {
+  return countOn(ingredientIds, excluded) > 0;
+}
+
+/**
+ * What pressing a category switch does: when it's on (any ingredient on), turns every
+ * ingredient in the category off; when it's off (all off), turns all of them on.
+ * Returns only the ids whose state actually changes.
  */
 export function categoryToggle(
   ingredientIds: string[],
   excluded: ReadonlySet<string>,
 ): { turnOff: string[]; turnOn: string[] } {
-  if (isCategoryOn(ingredientIds, excluded)) return { turnOff: [...ingredientIds], turnOn: [] };
-  return { turnOff: [], turnOn: ingredientIds.filter((id) => excluded.has(id)) };
+  if (isCategoryOn(ingredientIds, excluded)) {
+    return { turnOff: ingredientIds.filter((id) => !excluded.has(id)), turnOn: [] };
+  }
+  return { turnOff: [], turnOn: [...ingredientIds] };
 }
 
 export function withToggled(excluded: ReadonlySet<string>, turnOff: string[], turnOn: string[]): Set<string> {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Switch } from "@/components/Switch";
 import {
   fetchCatalogIngredients,
@@ -11,6 +11,7 @@ import {
 import {
   availableRecipeCount,
   categoryToggle,
+  countOn,
   groupByCategory,
   isCategoryOn,
   withToggled,
@@ -31,6 +32,10 @@ export default function IngredientsPage() {
   const [ingredients, setIngredients] = useState<CatalogIngredient[]>([]);
   const [recipes, setRecipes] = useState<CatalogRecipe[]>([]);
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
+  // Latest exclusions, updated synchronously on every change. Click handlers read this
+  // instead of the render-time `excluded`, which is stale when two switches are pressed
+  // before React re-renders (a category toggle would be computed from the old state).
+  const excludedRef = useRef<Set<string>>(new Set());
   const [plan, setPlan] = useState<MealPlan | null>(null);
   const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
   const [loaded, setLoaded] = useState(false);
@@ -41,6 +46,7 @@ export default function IngredientsPage() {
       .then(([catalogIngredients, catalogRecipes, excludedIds, activePlan]) => {
         setIngredients(catalogIngredients);
         setRecipes(catalogRecipes);
+        excludedRef.current = excludedIds;
         setExcluded(excludedIds);
         setPlan(activePlan);
       })
@@ -53,12 +59,14 @@ export default function IngredientsPage() {
     const ids = [...turnOff, ...turnOn];
     if (ids.length === 0) return;
     setErrorMessage(null);
-    setExcluded((current) => withToggled(current, turnOff, turnOn));
+    excludedRef.current = withToggled(excludedRef.current, turnOff, turnOn);
+    setExcluded(excludedRef.current);
     setSaving((current) => new Set([...current, ...ids]));
     try {
       await saveExclusions(userId, turnOff, turnOn);
     } catch (error) {
-      setExcluded((current) => withToggled(current, turnOn, turnOff));
+      excludedRef.current = withToggled(excludedRef.current, turnOn, turnOff);
+      setExcluded(excludedRef.current);
       setErrorMessage(`${ti.saveFailed} ${(error as Error).message}`);
     } finally {
       setSaving((current) => new Set([...current].filter((id) => !ids.includes(id))));
@@ -93,16 +101,20 @@ export default function IngredientsPage() {
         const ids = group.ingredients.map((i) => i.id);
         const categoryName = ti.categories[group.key];
         const categoryOn = isCategoryOn(ids, excluded);
+        const on = countOn(ids, excluded);
         return (
           <section key={group.key} className="rounded border">
             <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
-              <h2 className="font-semibold">{categoryName}</h2>
+              <div className="flex items-baseline gap-2">
+                <h2 className="font-semibold">{categoryName}</h2>
+                {on > 0 && on < ids.length && <span className="text-sm text-gray-500">{ti.partlyOn(on, ids.length)}</span>}
+              </div>
               <Switch
                 checked={categoryOn}
                 label={ti.wholeCategory(categoryName)}
                 disabled={ids.some((id) => saving.has(id))}
                 onChange={() => {
-                  const { turnOff, turnOn } = categoryToggle(ids, excluded);
+                  const { turnOff, turnOn } = categoryToggle(ids, excludedRef.current);
                   apply(turnOff, turnOn);
                 }}
               />
@@ -118,7 +130,9 @@ export default function IngredientsPage() {
                       checked={on}
                       label={label}
                       disabled={saving.has(ingredient.id)}
-                      onChange={(next) => (next ? apply([], [ingredient.id]) : apply([ingredient.id], []))}
+                      onChange={() =>
+                        excludedRef.current.has(ingredient.id) ? apply([], [ingredient.id]) : apply([ingredient.id], [])
+                      }
                     />
                   </li>
                 );

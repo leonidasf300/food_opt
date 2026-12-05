@@ -266,6 +266,7 @@ const es = {
       other: "Otros",
     },
     wholeCategory: (category: string) => `${category}: toda la categoría`,
+    partlyOn: (on: number, total: number) => `${on} de ${total} encendidos`,
     saveFailed: "No se pudo guardar el cambio.",
   },
   exclusionNotice: {
@@ -533,6 +534,7 @@ const en: Messages = {
       other: "Other",
     },
     wholeCategory: (category: string) => `${category}: whole category`,
+    partlyOn: (on: number, total: number) => `${on} of ${total} on`,
     saveFailed: "Couldn't save the change.",
   },
   exclusionNotice: {

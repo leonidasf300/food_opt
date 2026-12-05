@@ -11,7 +11,7 @@ Son tres entregas, en este orden:
 
 1. **Entrega 1:** categorías, exclusiones y la pantalla nueva, con los 15 ingredientes actuales.
 2. **Entrega 2:** ampliar el catálogo a unos 40 ingredientes y unas 48 recetas, con precios de Olímpica y el producto exacto de cada ingrediente guardado.
-3. **Entrega 3 (solo esbozada aquí):** convertir la lista de compras en un carrito prellenado en la tienda.
+3. **Entrega 3:** un enlace que abre la lista de compras como carrito prellenado en la tienda.
 
 ## Decisiones ya tomadas
 
@@ -34,6 +34,9 @@ Son tres entregas, en este orden:
 | Ciudad | **Medellín.** Los precios varían por ciudad. |
 | Varias tiendas | No por ahora: una sola tienda, con columnas simples en `ingredients`. |
 | Carrito | Tercera entrega. La segunda solo deja los datos listos. |
+| Alcance del carrito | Solo el enlace al carrito prellenado. Sin validación previa de precios o existencias dentro de la app. |
+| Dónde va el botón | En "Lista de compras" y en el paso de compras de "Hoy". |
+| Ciudad del carrito | Medellín fija, igual que los precios. No hay ubicación por usuario. |
 | Lista de ingredientes | Aprobados los 25 nuevos de la tabla de abajo. |
 
 ---
@@ -95,7 +98,8 @@ Leer `frontend/AGENTS.md` antes de asumir APIs de Next.js.
 - **Página nueva `/dashboard/ingredients`**, registrada en `src/app/dashboard/sections.ts` dentro del grupo `library`, con su clave en `nav`.
 - **Contenido:**
   - Ingredientes agrupados por categoría, en el orden de la tabla de arriba, cada uno con un interruptor (`role="switch"`, usable con teclado).
-  - Cada categoría tiene un interruptor propio: está encendido si todos sus ingredientes lo están; al pulsarlo apaga o enciende la categoría completa.
+  - Cada categoría tiene un interruptor propio: está encendido mientras al menos uno de sus ingredientes lo esté, y apagado solo cuando están todos apagados. Al pulsarlo encendido apaga la categoría completa; apagado, la enciende completa. Si la categoría está a medias se muestra "N de M encendidos" junto al nombre.
+    - *Cambiado el 2026-12-05 tras probarlo:* la regla original ("encendido solo si todos lo están") hacía que apagar un solo ingrediente pusiera en apagado el interruptor de toda su categoría, y se leía como si la categoría se hubiera apagado.
   - Los cambios se guardan al momento (insertar o borrar la fila), sin botón "Guardar". Si el guardado falla, el interruptor vuelve a su estado y se muestra el error.
   - Contador "Recetas disponibles para tus planes: X de Y", que se actualiza al cambiar un interruptor. Usa la misma regla que el backend: recetas de muestra más las propias, sin duplicar por nombre (gana la propia).
   - Texto corto que explique qué hace apagar un ingrediente.
@@ -203,9 +207,50 @@ Cada ingrediente nuevo necesita `name_es`, `purchase_unit_label_en` y `category`
 
 ---
 
-## Entrega 3: carrito en la tienda (esbozo, no implementar todavía)
+## Entrega 3: enlace al carrito en la tienda
 
-La lista de compras ya calcula `units_to_buy` por ingrediente. Con el `itemId` y el vendedor guardados en la Entrega 2, un carrito prellenado es un enlace estándar de VTEX: `https://www.olimpica.com/checkout/cart/add?sc=<canal>&sku=<itemId>&qty=<units_to_buy>&seller=<sellerId>&...`. El usuario revisa y paga en el sitio de la tienda; la app no maneja pagos. Antes de mostrar el enlace conviene validar precio y disponibilidad con la simulación para la ubicación del usuario. Usar endpoints públicos sin contrato es aceptable para un MVP local, no para un lanzamiento comercial. Se especifica aparte cuando llegue el momento.
+### Qué hace
+
+En la lista de compras, un botón "Abrir carrito en Olímpica" abre en una pestaña nueva el carrito de olimpica.com con los productos y cantidades de la lista. El usuario revisa y paga allá. La app no maneja pagos, no inicia sesión en la tienda y no hace ninguna petición a Olímpica: solo construye una URL.
+
+### Comprobación previa (antes de construir nada)
+
+Que el enlace de carrito de VTEX funcione en Olímpica **no se ha probado**. Antes de escribir código:
+
+1. Con dos o tres de los productos fijados en la Entrega 2, armar a mano `https://www.olimpica.com/checkout/cart/add?sc=<canal>&sku=<itemId>&qty=<n>&seller=<sellerId>&sku=...` y abrirlo en un navegador.
+2. Confirmar que el carrito aparece con esos productos y cantidades, y averiguar qué canal de venta (`sc`) corresponde a Medellín (o si la tienda lo resuelve sola al elegir ciudad).
+3. Sin iniciar sesión en la tienda ni completar ninguna compra.
+
+Si el enlace no funciona o la tienda exige algo que la app no puede dar, **parar y reportar** en lugar de buscar otro camino.
+
+### Diseño
+
+- **Lógica pura y testeada** en `frontend/src/lib/` (por ejemplo `cartLink.ts`): recibe las filas de la lista de compras y, por ingrediente, su `retailer_sku_id` y `retailer_seller_id`; devuelve la URL y la lista de ingredientes que quedaron fuera.
+  - La cantidad de cada producto es `units_to_buy`.
+  - Quedan fuera las filas sin `units_to_buy`, con cantidad 0, o cuyo ingrediente no tiene SKU.
+  - La dirección base de la tienda y el canal de venta son constantes en un solo sitio.
+- **De dónde sale el SKU:** se consulta en `ingredients` por nombre de ingrediente al mostrar la lista, no se guarda dentro del plan. Así los planes ya existentes también sirven. Consecuencia aceptada: si el producto fijado de un ingrediente cambia después de generado el plan, las cantidades de ese plan pueden no corresponder al empaque nuevo.
+- **Dónde aparece:** en "Lista de compras" y en el paso de compras de "Hoy". Un solo componente compartido.
+- **Lo que ve el usuario:**
+  - El botón, que abre pestaña nueva (`target="_blank"` con `rel="noopener noreferrer"`).
+  - Si algún ingrediente quedó fuera, cuáles son, para que los agregue a mano.
+  - Un texto corto: los precios y la disponibilidad finales son los de la tienda y pueden diferir del total que muestra la app; los precios son los de Medellín.
+  - Si ningún ingrediente tiene SKU, no se muestra el botón.
+- **Productos vendidos por peso:** la cantidad del enlace son unidades del SKU. La Entrega 2 debe haber fijado productos donde una unidad del SKU equivale a `purchase_unit_size` gramos. Si algún producto no cumple eso, corregir el producto fijado, no compensar en el enlace.
+- Sin cambios en el backend ni en la base de datos. Las columnas nuevas de `ingredients` ya son legibles para usuarios autenticados.
+- Textos en los dos diccionarios de `messages.ts`.
+
+### Criterios de aceptación
+
+1. Los tests de la construcción del enlace cubren: varias filas, fila sin SKU, fila sin `units_to_buy`, lista vacía y caracteres que haya que escapar.
+2. En el navegador: generar un plan, pulsar el botón en las dos pantallas y comprobar que el carrito de Olímpica trae los mismos productos y cantidades que la lista. Reportar cualquier diferencia, producto agotado o producto que la tienda rechace.
+3. Un plan generado antes de esta entrega también muestra el botón.
+4. Funciona en español e inglés.
+5. `npm run test`, `npm run lint` y `npm run build` pasan.
+
+### Límites conocidos
+
+Usar el enlace público de la tienda sin un acuerdo con ella sirve para un MVP local. Un lanzamiento comercial necesita un programa de afiliados o una alianza, y la tienda puede cambiar el formato del enlace sin aviso.
 
 ---
 
@@ -213,12 +258,12 @@ La lista de compras ya calcula `units_to_buy` por ingrediente. Con el `itemId` y
 
 - **Migraciones:** aplicarlas con `npx supabase migration up`, nunca con `db reset`.
 - **Solo local.** `supabase/scripts/.env` debe tener `SUPABASE_DB_URL` comentado; si está activo, los scripts escriben en la nube sin avisar.
-- **Ramas:** la Entrega 1 va en `feat/ingredient-exclusions`, creada desde `main`. La Entrega 2 va en `feat/catalog-expansion`, creada desde donde esté la Entrega 1 (necesita la columna `category`). Sin merge a `main` ni push hasta que se pida: `main` despliega el frontend a producción, y allá las migraciones no existen.
+- **Ramas:** la Entrega 1 va en `feat/ingredient-exclusions`, creada desde `main`. La Entrega 2 va en `feat/catalog-expansion`, creada desde donde esté la Entrega 1 (necesita la columna `category`). La Entrega 3 va en `feat/cart-link`, creada desde donde esté la Entrega 2 (necesita los SKU). Sin merge a `main` ni push hasta que se pida: `main` despliega el frontend a producción, y allá las migraciones no existen.
 - **Documentación al terminar cada entrega:** `especificaciones/03-tasks.md` (tareas y bugs encontrados), `especificaciones/01-specify.md` (módulo nuevo), `CLAUDE.md` y `supabase/README.md` (tabla nueva, y que esta migración se suma a las que solo están en local).
 
 ## Fuera de alcance
 
-- El carrito (Entrega 3) y cualquier soporte para más de una tienda.
+- Validar precios o existencias contra la tienda desde la app, ubicación por usuario, y cualquier soporte para más de una tienda.
 - Subir migraciones o datos a la nube. El proyecto cloud no resuelve por DNS desde el 2026-12-05 (posiblemente pausado) y se atiende aparte.
 - Ingredientes "preferidos" o cualquier cambio a la función objetivo.
 - Distinguir alergias de gustos, o avisos médicos.

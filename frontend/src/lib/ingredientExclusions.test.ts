@@ -3,6 +3,7 @@ import {
   availableRecipeCount,
   candidateRecipes,
   categoryToggle,
+  countOn,
   excludedIngredientsInPlan,
   groupByCategory,
   isCategoryOn,
@@ -41,19 +42,38 @@ describe("groupByCategory", () => {
 describe("category switch", () => {
   const ids = ["a", "b", "c"];
 
-  it("is on only when every ingredient is on", () => {
+  it("stays on while any ingredient is on, and is off only when all are off", () => {
     expect(isCategoryOn(ids, new Set())).toBe(true);
-    expect(isCategoryOn(ids, new Set(["b"]))).toBe(false);
     expect(isCategoryOn(ids, new Set(["x"]))).toBe(true);
+    // Regression: turning off one ingredient used to flip the whole category's switch off.
+    expect(isCategoryOn(ids, new Set(["b"]))).toBe(true);
+    expect(isCategoryOn(ids, new Set(["a", "b"]))).toBe(true);
+    expect(isCategoryOn(ids, new Set(ids))).toBe(false);
   });
 
-  it("turns the whole category off when it's on", () => {
+  it("counts how many ingredients are on", () => {
+    expect(countOn(ids, new Set(["b", "x"]))).toBe(2);
+  });
+
+  it("turns the whole category off when it's on, touching only what changes", () => {
     expect(categoryToggle(ids, new Set(["x"]))).toEqual({ turnOff: ["a", "b", "c"], turnOn: [] });
+    // Partly on is still on: pressing it turns the rest off, not everything on.
+    expect(categoryToggle(ids, new Set(["b"]))).toEqual({ turnOff: ["a", "c"], turnOn: [] });
   });
 
-  it("turns everything back on when it's partly or fully off, touching only what changes", () => {
-    expect(categoryToggle(ids, new Set(["b"]))).toEqual({ turnOff: [], turnOn: ["b"] });
+  it("turns everything back on when it's fully off", () => {
     expect(categoryToggle(ids, new Set(ids))).toEqual({ turnOff: [], turnOn: ["a", "b", "c"] });
+  });
+
+  it("one ingredient on/off never changes the category switch except at the edges", () => {
+    // Starting all on, turning ingredients off one by one keeps the switch on until the last.
+    let excluded = new Set<string>();
+    for (const [i, id] of ids.entries()) {
+      excluded = withToggled(excluded, [id], []);
+      expect(isCategoryOn(ids, excluded)).toBe(i < ids.length - 1);
+    }
+    // And turning one back on is enough to turn it on again.
+    expect(isCategoryOn(ids, withToggled(excluded, [], ["c"]))).toBe(true);
   });
 
   it("applies a toggle without mutating the input", () => {
