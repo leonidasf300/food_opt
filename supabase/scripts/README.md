@@ -40,7 +40,7 @@ Es **idempotente**: correrlo de nuevo actualiza los ingredientes existentes (mat
 
 ### Qué importa
 
-La lista está en [`seed_ingredients.py`](seed_ingredients.py) — 15 ingredientes comunes (proteínas, granos, vegetales, grasas), cada uno con su `fdcId` de USDA **pinneado explícitamente**, no resuelto por búsqueda de texto en tiempo de import. Motivo: la búsqueda por relevancia de FDC no es confiable para esto — en la primera corrida, "sweet potato, raw" matcheó primero con "Sweet Potato puffs, frozen" y "oats" con "Oil, oat". Para agregar un ingrediente nuevo: buscarlo en https://fdc.nal.usda.gov/food-search, verificar a mano que la descripción es la correcta, y pinnear ese `fdcId`.
+La lista está en [`seed_ingredients.py`](seed_ingredients.py) — 40 ingredientes comunes (15 originales + 25 de la Entrega 2, estos importados con `import_usda_csv.py`) (proteínas, granos, vegetales, grasas), cada uno con su `fdcId` de USDA **pinneado explícitamente**, no resuelto por búsqueda de texto en tiempo de import. Motivo: la búsqueda por relevancia de FDC no es confiable para esto — en la primera corrida, "sweet potato, raw" matcheó primero con "Sweet Potato puffs, frozen" y "oats" con "Oil, oat". Para agregar un ingrediente nuevo: buscarlo en https://fdc.nal.usda.gov/food-search, verificar a mano que la descripción es la correcta, y pinnear ese `fdcId`.
 
 No es un catálogo curado, es un punto de partida: extender la lista según haga falta.
 
@@ -50,19 +50,36 @@ No es un catálogo curado, es un punto de partida: extender la lista según haga
 
 **Nota sobre el pooler:** todos los scripts acá conectan con `prepare_threshold=None`. Sin eso, correr un script con suficientes ejecuciones repetidas del mismo `INSERT`/`UPDATE` contra el connection pooler de Supabase (modo transacción) revienta con `DuplicatePreparedStatement` — el pooler puede mandar cada query a un backend distinto, y las prepared statements de psycopg no sobreviven eso. Lo encontramos corriendo `import_recipes.py` contra cloud.
 
-## `set_prices_co.py`
+## `import_usda_csv.py`
 
-Completa `purchase_unit_label/size/price` de los 15 ingredientes de USDA con **precios reales de Colombia** — leídos a mano de exito.com el 2026-09-22 (no vía API: DANE SIPSA y DANE IPC se investigaron primero como fuente real y ambos se descartaron, ver [`especificaciones/00-constitution.md`](../../especificaciones/00-constitution.md)). Es una foto fija curada a mano, no un feed que se actualiza solo — sin proceso de refresco todavía, se va a desactualizar. `purchase_unit_size`/`purchase_unit_label` son la presentación comercial real (ej. "Bolsa 5000 g", "Cubeta x30 huevos") para que `shopping_list.py` redondee a unidades que de verdad se compran, no a kilos abstractos. Dos precios son estimados, no leídos directo, porque exito.com los vende por unidad en vez de por peso: huevo ($550/huevo, asumiendo 50 g/huevo) y batata ($1.358/unidad, asumiendo ~150 g/unidad) — el de la batata es el más flojo de los 15. `purchase_unit_size` está en gramos, igual que `ingredient_nutrients.amount_per_100_units` (USDA reporta por masa incluso para líquidos como leche/aceite, no por volumen) — mantener esa consistencia importa para que el costo por porción salga bien calculado.
+Mismo resultado que `import_usda.py` (filas `ingredients` con `source = 'usda'` y `external_id = fdcId`, más los cuatro nutrientes por 100 g; reusa sus funciones de upsert), pero leyendo la **descarga pública sin clave** del dataset *SR Legacy* en vez de la API, que exige clave y el 2026-12-05 no respondía desde esta red:
 
 ```
-python set_prices_co.py
+# bajar y descomprimir fuera del repo (no se versiona):
+# https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip
+python import_usda_csv.py ruta/a/FoodData_Central_sr_legacy_food_csv_2018-04
 ```
 
-Correr **después** de `import_usda.py` (necesita que los ingredientes ya existan) — por eso es un script, no una migración: una migración correría antes de que el import cree las filas y no actualizaría nada. Corrido contra **cloud** el 2026-09-22 (15/15 ingredientes, verificado con una query directa) — pendiente correrlo también contra local la próxima vez que Docker esté levantado.
+Solo importa los `fdcId` de `seed_ingredients.py` que están en SR Legacy. Cinco de los 15 originales son del dataset *Foundation* y no están: los reporta y no los toca. Los otros diez se reescriben con el mismo nombre y los mismos valores (es la misma fuente). Corrido en local el 2026-12-05: los 25 ingredientes de la Entrega 2 (40 en total).
+
+## `set_prices_olimpica.py`
+
+Reemplaza a `set_prices_co.py` (precios leídos a mano de exito.com el 2026-09-22). Lee el precio **actual** de cada producto fijado en [`seed_products_olimpica.py`](seed_products_olimpica.py) desde la API pública de catálogo de Olímpica (`/api/catalog_system/pub/products/search?fq=skuId:<itemId>`) y actualiza `purchase_unit_label/size/price`, `retailer`, `retailer_sku_id`, `retailer_seller_id`, `retailer_product_name` y `price_updated_at`. Refrescar precios = volver a correrlo.
+
+- **Qué producto** es decisión manual, fijada en `seed_products_olimpica.py` (SKU, vendedor, gramos por unidad de compra, etiqueta ES/EN). Ahí están documentadas las estimaciones (huevo 50 g/unidad, atún ~112 g escurrido por lata de 160 g, lomo de cerdo vendido por kg).
+- **Qué precio:** el de catálogo del vendedor "1" (Olímpica), precio regular (`ListPrice` cuando difiere de `Price`, es decir, sin promoción). **No** es un precio confirmado para Medellín: la simulación de checkout de VTEX con código postal de Medellín no devuelve precio (ver el docstring del script y [`00-constitution.md`](../../especificaciones/00-constitution.md)).
+- Una petición por ingrediente con pausa de 1,5 s y un `User-Agent` que identifica al script; si la tienda responde algo que no es JSON de catálogo, para y lo reporta.
+- `purchase_unit_size` en gramos, líquidos incluidos (mL ≈ g; USDA reporta leche y aceite por masa).
+
+```
+python set_prices_olimpica.py
+```
+
+Corrido en local el 2026-12-05: 40/40 ingredientes.
 
 ## `import_recipes.py`
 
-Importa las recetas base de [`seed_recipes.py`](seed_recipes.py) (23 recetas, combinaciones de los 15 ingredientes — suficiente variedad para ~4 semanas de planes sin repetir demasiado) y después imprime el costo/nutrientes agregados de cada una para poder verificarlos a mano contra la vista `recipe_totals`. Correr después de `import_usda.py` y `set_placeholder_prices.py`. Idempotente (upsert por nombre entre recetas globales), así que correrlo de nuevo tras agregar recetas a `seed_recipes.py` es seguro.
+Importa las recetas base de [`seed_recipes.py`](seed_recipes.py) (48 recetas: las 23 originales con los 15 primeros ingredientes y 25 agregadas en la Entrega 2 con los 25 nuevos, cada uno en al menos dos) y después imprime el costo/nutrientes agregados de cada una para poder verificarlos a mano contra la vista `recipe_totals`. Correr después de importar los ingredientes y de `set_prices_olimpica.py`. Idempotente (upsert por nombre entre recetas globales), así que correrlo de nuevo tras agregar recetas a `seed_recipes.py` es seguro.
 
 ```
 python import_recipes.py
@@ -78,12 +95,12 @@ Llena `ingredients.category` (proteínas animales, lácteos, etc.) a partir del 
 python set_categories.py
 ```
 
-Aplicado en local el 2026-12-05: 15/15 ingredientes.
+Aplicado en local el 2026-12-05: 40/40 ingredientes.
 
 ## Orden de ejecución
 
-1. `import_usda.py` — ingredientes + nutrientes
-2. `set_prices_co.py` — precios (necesita los ingredientes)
+1. `import_usda.py` (API, necesita clave) y/o `import_usda_csv.py` (CSV de SR Legacy) — ingredientes + nutrientes
+2. `set_prices_olimpica.py` — precios y producto de Olímpica (necesita los ingredientes)
 3. `import_recipes.py` — recetas (necesita ingredientes + precios)
 4. `set_translations.py` — nombres ES/EN de ingredientes y recetas
 5. `set_categories.py` — categoría de cada ingrediente (solo necesita el paso 1)

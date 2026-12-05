@@ -39,13 +39,13 @@ Definido en [`migrations/20260921140828_create_core_schema.sql`](migrations/2026
 | `profiles` | Extiende `auth.users` con datos del perfil |
 | `preferences` | Pesos del slider (costo/variedad/tiempo, enteros que deben sumar 100) |
 | `user_nutrient_targets` | Objetivos min/max por nutriente y usuario |
-| `ingredients` | Nombre, fuente (usda/commercial_api/manual). Unidad de compra comercial y precio son nullable: llegan en una fase posterior (API comercial o curación manual), no junto con el dato nutricional de USDA |
+| `ingredients` | Nombre, fuente (usda/commercial_api/manual). Unidad de compra comercial y precio son nullable: llegan en una fase posterior (API comercial o curación manual), no junto con el dato nutricional de USDA. `retailer`, `retailer_sku_id`, `retailer_seller_id`, `retailer_product_name` y `price_updated_at` (nullable, [`migrations/20261205165830_ingredient_retailer_product.sql`](migrations/20261205165830_ingredient_retailer_product.sql)) guardan de qué producto de la tienda (hoy solo Olímpica) salió el precio; los llena `scripts/set_prices_olimpica.py` |
 | `ingredient_nutrients` | Nutrientes por cada 100 unidades base de un ingrediente |
 | `recipes` | Nombre, tiempo de preparación, dueño (null = receta global) |
 | `recipe_ingredients` | Relación receta → ingredientes con cantidad — habilita agregación de lista de compras trazable |
 | `user_excluded_ingredients` | Ingredientes que cada usuario apagó (una fila por ingrediente apagado; sin fila = encendido). PK `(user_id, ingredient_id)`, RLS de `select`/`insert`/`delete` sobre las filas propias. Las recetas con un ingrediente apagado no entran en los planes de ese usuario. Agregada en [`migrations/20261205162946_ingredient_categories_and_exclusions.sql`](migrations/20261205162946_ingredient_categories_and_exclusions.sql), que también suma `ingredients.category` (nullable, con `check` sobre las 8 claves de categoría) |
 
-**Migraciones solo en local (sin `db push` a cloud todavía):** `20260926022705_create_meal_plans`, `20261110230000_add_name_translations`, `20261116220000_save_recipe_rpc` y `20261205162946_ingredient_categories_and_exclusions`. Aplicar migraciones nuevas en local con `npx supabase migration up`, **no** con `db reset` (borra usuarios y datos locales).
+**Migraciones solo en local (sin `db push` a cloud todavía):** `20260926022705_create_meal_plans`, `20261110230000_add_name_translations`, `20261116220000_save_recipe_rpc`, `20261205162946_ingredient_categories_and_exclusions` y `20261205165830_ingredient_retailer_product`. Aplicar migraciones nuevas en local con `npx supabase migration up`, **no** con `db reset` (borra usuarios y datos locales).
 
 **Vista `recipe_totals`** ([`migrations/20260921201908_create_recipe_totals_view.sql`](migrations/20260921201908_create_recipe_totals_view.sql)): costo y nutrientes (calorías/proteína/grasa/carbohidratos) agregados por receta. Fuente única de esta lógica — la usan tanto el backend (`backend/food_opt/data.py`) como los scripts de import, en vez de reimplementarla en Python y SQL por separado. `security_invoker = true` para que respete RLS del que consulta, no del dueño de la vista.
 
@@ -64,7 +64,7 @@ npx supabase db reset                 # reaplica todas las migraciones + seed de
 
 ## Import de datos
 
-Ver [`scripts/README.md`](scripts/README.md) — import de USDA, precios de prueba, y recetas de prueba, en ese orden (`import_usda.py` → `set_placeholder_prices.py` → `import_recipes.py`). Separados de las migraciones porque mueven datos, no esquema.
+Ver [`scripts/README.md`](scripts/README.md) — import de USDA, precios de Olímpica, recetas, traducciones y categorías, en ese orden (`import_usda.py`/`import_usda_csv.py` → `set_prices_olimpica.py` → `import_recipes.py` → `set_translations.py` → `set_categories.py`). Separados de las migraciones porque mueven datos, no esquema.
 
 ## Auth: Site URL y redirect URLs (local)
 

@@ -1,9 +1,9 @@
 """Fill the ES/EN display-name columns (ingredients.name_es, ingredients.purchase_unit_label_en,
 recipes.name_en) from seed_translations.py.
 
-Data, not schema: like set_prices_co.py, a migration would run before the import scripts
+Data, not schema: like set_prices_olimpica.py, a migration would run before the import scripts
 create these rows and silently update zero of them. Run it after import_usda.py,
-set_prices_co.py and import_recipes.py. Idempotent -- plain UPDATEs matched by name.
+set_prices_olimpica.py and import_recipes.py. Idempotent -- plain UPDATEs matched by name.
 Only touches seed rows (ingredients from USDA, recipes with no owner), never user recipes.
 
 Usage: same env as the other scripts (.env with SUPABASE_DB_URL, or the local default --

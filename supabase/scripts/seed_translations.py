@@ -5,6 +5,8 @@ Keys are the canonical names already in the DB: ingredients by their English USD
 sync when either seed file grows -- set_translations.py reports any name it can't find.
 """
 
+from seed_products_olimpica import PRODUCTS
+
 # ingredient name (EN, canonical) -> Spanish display name
 INGREDIENT_NAMES_ES: dict[str, str] = {
     "Chicken breast, raw": "Pechuga de pollo, cruda",
@@ -22,27 +24,37 @@ INGREDIENT_NAMES_ES: dict[str, str] = {
     "Rolled oats": "Avena en hojuelas",
     "Tofu, raw": "Tofu, crudo",
     "Ground beef, 85% lean, raw": "Carne molida de res, 85% magra, cruda",
+    "Pork, fresh, loin, whole, separable lean and fat, raw": "Lomo de cerdo, crudo",
+    "Fish, tuna, light, canned in water, drained solids (Includes foods for USDA's Food Distribution Program)": "Atún en agua, escurrido",
+    "Chicken, broilers or fryers, dark meat, thigh, meat only, raw": "Muslo de pollo sin piel, crudo",
+    "Fish, tilapia, raw": "Tilapia, cruda",
+    "Chickpeas (garbanzo beans, bengal gram), mature seeds, raw": "Garbanzos, crudos",
+    "Beans, kidney, red, mature seeds, raw": "Fríjol rojo, crudo",
+    "Cheese, fresh, queso fresco": "Queso campesino",
+    "Cheese, mozzarella, whole milk, low moisture": "Queso mozzarella",
+    "Pasta, dry, enriched": "Pasta seca (espagueti)",
+    "Bread, whole-wheat, commercially prepared": "Pan tajado integral",
+    "Cornmeal, degermed, enriched, white": "Harina de maíz blanco precocida (arepa)",
+    "Quinoa, uncooked": "Quinua, cruda",
+    "Tomatoes, red, ripe, raw, year round average": "Tomate, crudo",
+    "Onions, raw": "Cebolla, cruda",
+    "Carrots, raw": "Zanahoria, cruda",
+    "Peppers, sweet, red, raw": "Pimentón rojo, crudo",
+    "Potatoes, flesh and skin, raw": "Papa con cáscara, cruda",
+    "Plantains, green, raw": "Plátano verde, crudo",
+    "Cassava, raw": "Yuca, cruda",
+    "Bananas, raw": "Banano",
+    "Mangos, raw": "Mango",
+    "Oranges, raw, all commercial varieties": "Naranja",
+    "Avocados, raw, all commercial varieties": "Aguacate",
+    "Oil, soybean, salad or cooking": "Aceite vegetal",
+    "Peanuts, all types, dry-roasted, with salt": "Maní tostado con sal",
 }
 
-# ingredient name (EN, canonical) -> English purchase-unit label. The Spanish label is
-# the one read off exito.com (set_prices_co.py); brand names are kept as-is.
-PURCHASE_LABELS_EN: dict[str, str] = {
-    "Chicken breast, raw": "1000 g bag (skinless breast x2, FRIKO)",
-    "Salmon, raw": "450 g frozen pack (ANTILLANA)",
-    "Egg, whole, raw": "Tray of 30 AA eggs (~1500 g, SMN)",
-    "White rice, raw": "5000 g bag (DIANA vitamor)",
-    "Lentils, raw": "1000 g bag (FRESCAMPO)",
-    "Broccoli, raw": "200 g tray (florets)",
-    "Spinach, raw": "300 g bag",
-    "Olive oil": "1000 ml bottle, extra virgin (FRESCAMPO)",
-    "Whole milk": "5400 ml UHT pack (FRESCAMPO)",
-    "Greek yogurt, plain": "900 g tub, plain spoonable (COLANTA)",
-    "Black beans, raw": "1000 g bag (FRESCAMPO)",
-    "Sweet potato, raw": "1 unit (~150 g)",
-    "Rolled oats": "500 g bag (EKONO)",
-    "Tofu, raw": "400 g pack, plain (APETEI)",
-    "Ground beef, 85% lean, raw": "450 g fresh tray (TAEQ)",
-}
+# ingredient name (EN, canonical) -> English purchase-unit label. The Spanish label (and
+# the English one) live next to the pinned store product in seed_products_olimpica.py, so
+# a product change updates both.
+PURCHASE_LABELS_EN: dict[str, str] = {name: product.label_en for name, product in PRODUCTS.items()}
 
 # recipe name (ES, canonical) -> English display name
 RECIPE_NAMES_EN: dict[str, str] = {
@@ -69,4 +81,29 @@ RECIPE_NAMES_EN: dict[str, str] = {
     "Tofu con lentejas y espinaca": "Tofu with lentils and spinach",
     "Tofu salteado con arroz y brócoli": "Stir-fried tofu with rice and broccoli",
     "Yogurt con avena": "Yogurt with oats",
+    "Arepa con queso campesino y huevo": "Arepa with farmer's cheese and egg",
+    "Arepa con aguacate y tomate": "Arepa with avocado and tomato",
+    "Tostadas integrales con aguacate y huevo": "Whole-wheat toast with avocado and egg",
+    "Pan integral con maní y banano": "Whole-wheat bread with peanuts and banana",
+    "Avena con banano y maní": "Oats with banana and peanuts",
+    "Batido de mango con yogurt y avena": "Mango smoothie with yogurt and oats",
+    "Ensalada de frutas con queso campesino": "Fruit salad with farmer's cheese",
+    "Calentado de fríjol rojo con arroz y huevo": "Red bean calentado with rice and egg",
+    "Sudado de pollo con papa y yuca": "Chicken stew with potato and cassava",
+    "Muslos de pollo al horno con papa y zanahoria": "Baked chicken thighs with potato and carrot",
+    "Lomo de cerdo con papa y ensalada": "Pork loin with potato and salad",
+    "Lomo de cerdo con plátano y arroz": "Pork loin with plantain and rice",
+    "Tilapia con patacón y ensalada": "Tilapia with patacón and salad",
+    "Tilapia con yuca y aguacate": "Tilapia with cassava and avocado",
+    "Ensalada de atún con papa y zanahoria": "Tuna salad with potato and carrot",
+    "Sándwich integral de atún": "Whole-wheat tuna sandwich",
+    "Quinua con pollo y verduras": "Quinoa with chicken and vegetables",
+    "Espagueti a la boloñesa": "Spaghetti bolognese",
+    "Espagueti con pollo, pimentón y mozzarella": "Spaghetti with chicken, bell pepper and mozzarella",
+    "Pasta con mozzarella, espinaca y tomate": "Pasta with mozzarella, spinach and tomato",
+    "Fríjoles rojos con plátano y aguacate": "Red beans with plantain and avocado",
+    "Garbanzos guisados con arroz": "Stewed chickpeas with rice",
+    "Ensalada de garbanzos y quinua": "Chickpea and quinoa salad",
+    "Ensalada de lentejas con naranja y zanahoria": "Lentil salad with orange and carrot",
+    "Tofu salteado con pimentón y papa": "Stir-fried tofu with bell pepper and potato",
 }
