@@ -1,20 +1,19 @@
 # Levantar todo en local
 
-Tres piezas independientes, tres terminales, en este orden.
+Tres piezas independientes, tres terminales, en este orden. Todos los `cd` son relativos a la raíz del repo.
 
 ## 1. Docker Desktop
 Abrilo y esperá a que el ícono de la ballena deje de animarse.
 
 ## 2. Supabase local (necesita Docker arriba)
 ```bash
-cd C:\Users\ASUS\CodingProjects\Food_opt
 npx supabase start
 ```
 Chequear estado en cualquier momento: `npx supabase status`.
 
 ## 3. Backend (necesita Supabase arriba)
 ```bash
-cd C:\Users\ASUS\CodingProjects\Food_opt\backend
+cd backend
 .venv/Scripts/activate
 uvicorn food_opt.api:app --reload --port 8000
 ```
@@ -22,7 +21,7 @@ Listo cuando dice `Application startup complete`.
 
 ## 4. Frontend (en paralelo al backend)
 ```bash
-cd C:\Users\ASUS\CodingProjects\Food_opt\frontend
+cd frontend
 npm run dev
 ```
 Abrir **`http://localhost:3000`** (nunca `127.0.0.1`, rompe la hidratación — ver `CLAUDE.md`).
